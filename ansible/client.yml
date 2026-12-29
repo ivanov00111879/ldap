@@ -1,0 +1,72 @@
+---
+- name: Base set up and FreeIPA client configuration
+  hosts: all
+  become: yes
+  vars:
+    ipa_server: "ipa.otus.lan"
+    ipa_domain: "otus.lan"
+    ipa_realm: "OTUS.LAN"
+    ipa_admin_user: "admin"
+    ipa_admin_pass: "otus2022"
+
+  tasks:
+    - name: Set timezone to Europe/Moscow
+      timezone:
+        name: "Europe/Moscow"
+
+    - name: Install chrony, vim and ipa-client
+      dnf:
+        name:
+          - vim
+          - chrony
+          - ipa-client
+        state: present
+        update_cache: true
+
+    - name: Enable and start chronyd
+      service:
+        name: chronyd
+        state: restarted
+        enabled: true
+
+    - name: Stop and disable firewalld
+      service:
+        name: firewalld
+        state: stopped
+        enabled: false
+      ignore_errors: true
+
+    - name: Disable SELinux in config
+      selinux:
+        state: disabled
+
+    - name: Set SELinux to permissive mode until reboot
+      command: setenforce 0
+      changed_when: false
+      failed_when: false
+
+    - name: Configure /etc/hosts from template
+      template:
+        src: templates/hosts.j2
+        dest: /etc/hosts
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Check if host is already enrolled in FreeIPA
+      stat:
+        path: /etc/ipa/default.conf
+      register: ipa_client_conf
+
+    - name: Enroll client to FreeIPA server
+      command: >
+        ipa-client-install
+        --unattended
+        --mkhomedir
+        --domain={{ ipa_domain }}
+        --realm={{ ipa_realm }}
+        --server={{ ipa_server }}
+        --no-ntp
+        -p {{ ipa_admin_user }}
+        -w {{ ipa_admin_pass }}
+      when: not ipa_client_conf.stat.exists
