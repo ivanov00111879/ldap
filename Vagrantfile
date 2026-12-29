@@ -1,10 +1,13 @@
 Vagrant.configure("2") do |config|
   config.vm.box = "almalinux-9"
   config.vm.box_check_update = false
+  config.vm.boot_timeout = 600
 
   config.vm.provider :virtualbox do |v|
     v.memory = 2048
-    v.cpus = 1
+    v.cpus = 2
+    v.customize ["modifyvm", :id, "--nictype1", "82540EM"]
+    v.customize ["modifyvm", :id, "--nictype2", "82540EM"]
   end
 
   # 1. Сначала поднимаем и настраиваем сервер FreeIPA
